@@ -118,6 +118,22 @@ A instalação configura os pré-requisitos necessários via WinGet/npm, como No
 
 **Desinstalar:** em Configurar, pressione **U** e digite **REMOVER** para apagar só a tarefa agendada. Digite **REMOVER FUNNEL** para também desativar o Funnel. Como o `tailscale funnel reset` apaga todas as regras de Funnel e Serve da máquina, o script se recusa se houver outras portas publicadas (repita com `-Force` para confirmar). Configurações, credenciais, DevSpace, Node, Git e Tailscale são preservados.
 
+## Motor visual próprio (preview)
+
+O Bridge inclui duas ferramentas MCP nativas, sem instalar TailRemote ou Freefall.
+`desktop_observe` captura uma janela autorizada, lê controles via UI Automation,
+retorna JPEG e metadados de tempo, e omite a imagem quando o SHA-256 coincide com
+o quadro anterior informado pelo cliente. A árvore não inclui valores digitados.
+`desktop_find` ordena controles por correspondência de nome, papel e identificador,
+com coordenadas de orientação. Nenhuma das duas executa entrada. As políticas
+de sessão, aplicativos e rate limit continuam obrigatórias. F12, dentro do
+terminal do Bridge, encerra o túnel desktop e revoga seus clientes OAuth.
+
+Referências de engenharia: TailRemote (transmissão eficiente) e Freefall
+(observação + acessibilidade). Não há código desses aplicativos incorporado.
+A observação é sob demanda via MCP, não transmissão contínua de vídeo;
+voz, cursor/overlay e um planejador realtime ainda não estão implementados.
+
 ## Conectar ao chat que você já usa
 
 ### ChatGPT

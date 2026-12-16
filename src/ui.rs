@@ -273,7 +273,7 @@ fn context(app: &App) -> Vec<Line<'static>> {
             }
         }
         Page::Desktop => {
-            lines.push(heading("ACESSO A JANELAS"));
+            lines.push(heading("ASSISTENTE VISUAL · F12 PARA INTERROMPER"));
             if let Some(remote) = &app.desktop_remote {
                 let now = clock::now_secs();
                 let policy = remote.policy();

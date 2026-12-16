@@ -79,6 +79,30 @@ pub fn tool_definitions() -> Value {
             "annotations": { "readOnlyHint": true }
         },
         {
+            "name": "desktop_observe",
+            "title": "Observação visual adaptativa",
+            "description": "Captura imagem e controles de uma janela permitida. Reutilize frame_sha256 como previous_frame para omitir imagens idênticas. Não executa ações.",
+            "inputSchema": schema(json!({
+                "window_id": window_id,
+                "previous_frame": { "type": "string", "maxLength": 64 },
+                "max_edge": { "type": "integer", "minimum": 320, "maximum": 2000 },
+                "max_depth": { "type": "integer", "minimum": 1, "maximum": 8 },
+                "max_nodes": { "type": "integer", "minimum": 10, "maximum": 400 }
+            }), &["window_id"]),
+            "annotations": { "readOnlyHint": true }
+        },
+        {
+            "name": "desktop_find",
+            "title": "Localizar controle e orientar",
+            "description": "Busca por nome, papel ou identificador de acessibilidade. Devolve candidatos ordenados e retângulos; não clica. Nunca busca conteúdo digitado nos campos.",
+            "inputSchema": schema(json!({
+                "window_id": window_id,
+                "query": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "limit": { "type": "integer", "minimum": 1, "maximum": 20 }
+            }), &["window_id", "query"]),
+            "annotations": { "readOnlyHint": true }
+        },
+        {
             "name": "desktop_inspect",
             "title": "Estrutura dos controles de uma janela",
             "description": "Lista botões, campos e textos da janela via UI Automation, com ids para usar em click, type e scroll. Mais confiável que adivinhar pixels.",
@@ -213,6 +237,8 @@ fn call_tool(ctx: &McpContext, client: &str, params: Option<&Value>, now_ms: u64
         "desktop_status" => status(ctx, now_ms),
         "desktop_list_windows" => list_windows(ctx, client, now_ms),
         "desktop_screenshot" => screenshot(ctx, client, args, now_ms),
+        "desktop_observe" => observe(ctx, client, args, now_ms),
+        "desktop_find" => find(ctx, client, args, now_ms),
         "desktop_inspect" => inspect(ctx, client, args, now_ms),
         "desktop_click" => click(ctx, client, args, now_ms),
         "desktop_type" => type_text(ctx, client, args, now_ms),
@@ -384,6 +410,85 @@ fn screenshot(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Valu
                     "Janela \"{}\" ({}), imagem {}x{} px.",
                     window.title, window.process, shot.width, shot.height
                 ),
+            ))
+        },
+    )
+}
+
+fn observe(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Value {
+    let max_edge = clamped(args, "max_edge", 1280, 320, 2000) as u32;
+    let depth = clamped(args, "max_depth", 4, 1, 8) as u8;
+    let nodes = clamped(args, "max_nodes", 150, 10, 400) as usize;
+    guarded(
+        ctx,
+        client,
+        "desktop_observe",
+        args,
+        Action::View,
+        now_ms,
+        "adaptive observation",
+        |desktop, window| {
+            let started = std::time::Instant::now();
+            let shot = desktop.screenshot(window.id, max_edge, true)?;
+            let capture_ms = started.elapsed().as_millis() as u64;
+            let elements = desktop.inspect(window.id, depth, nodes)?;
+            let current = desktop.window(window.id)?;
+            if current.pid != window.pid || current.process != window.process {
+                return Err("A janela mudou durante a observação.".into());
+            }
+            {
+                let policy = ctx.policy();
+                if !policy.visible_to_remote(&current)
+                    || !policy.config().screenshots
+                    || !policy.is_enabled(now_ms / 1000 + started.elapsed().as_secs())
+                {
+                    return Err(GENERIC_DENIAL.into());
+                }
+            }
+            let hash = crate::desktop::vision::fingerprint(window, &shot);
+            let unchanged = args.get("previous_frame").and_then(Value::as_str) == Some(hash.as_str());
+            let metadata = json!({
+                "window_id": window.id,
+                "frame_sha256": hash,
+                "unchanged": unchanged,
+                "image_width": shot.width,
+                "image_height": shot.height,
+                "window_rect": window.rect,
+                "capture_ms": capture_ms,
+                "total_ms": started.elapsed().as_millis() as u64,
+                "encoded_bytes": shot.data.len(),
+                "controls": crate::desktop::vision::controls(&elements),
+            });
+            let mut content = vec![json!({"type":"text","text":metadata.to_string()})];
+            if !unchanged {
+                content.insert(0, json!({
+                    "type": "image",
+                    "data": STANDARD.encode(&shot.data),
+                    "mimeType": shot.mime,
+                }));
+            }
+            Ok(json!({"content":content}))
+        },
+    )
+}
+
+fn find(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Value {
+    let Some(query) = text_arg(args, "query").filter(|q| q.chars().count() <= 128) else {
+        return error_result("Informe uma busca de 1 a 128 caracteres.");
+    };
+    let limit = clamped(args, "limit", 5, 1, 20) as usize;
+    guarded(
+        ctx,
+        client,
+        "desktop_find",
+        args,
+        Action::View,
+        now_ms,
+        "accessibility grounding",
+        |desktop, window| {
+            let elements = desktop.inspect(window.id, 8, 400)?;
+            Ok(text_result(
+                crate::desktop::vision::find(&elements, query, limit).to_string(),
             ))
         },
     )
@@ -700,6 +805,8 @@ mod tests {
                 "desktop_status",
                 "desktop_list_windows",
                 "desktop_screenshot",
+                "desktop_observe",
+                "desktop_find",
                 "desktop_inspect",
                 "desktop_click",
                 "desktop_type",
@@ -712,6 +819,43 @@ mod tests {
             assert!(tool["description"].as_str().unwrap().len() > 10);
         }
     }
+    #[test]
+    fn observe_sends_only_changed_frames_and_sanitized_controls() {
+        let (ctx, desktop, _) = context(true, false);
+        let first = call(&ctx, "desktop_observe", json!({"window_id": 1}));
+        assert_eq!(first["content"][0]["type"], "image");
+        let metadata: Value =
+            serde_json::from_str(first["content"][1]["text"].as_str().unwrap()).unwrap();
+        let second = call(
+            &ctx,
+            "desktop_observe",
+            json!({"window_id":1,"previous_frame":metadata["frame_sha256"]}),
+        );
+        assert_eq!(second["content"].as_array().unwrap().len(), 1);
+        let second_metadata: Value =
+            serde_json::from_str(second["content"][0]["text"].as_str().unwrap()).unwrap();
+        assert_eq!(second_metadata["unchanged"], true);
+        assert_eq!(desktop.calls().len(), 4);
+    }
+
+    #[test]
+    fn visual_find_does_not_click_or_expose_disallowed_windows() {
+        let (ctx, desktop, _) = context(true, false);
+        let result = call(
+            &ctx,
+            "desktop_find",
+            json!({"window_id":1,"query":"Salvar"}),
+        );
+        assert!(!is_error(&result));
+        assert!(text_of(&result).contains("0.1"));
+        assert!(is_error(&call(
+            &ctx,
+            "desktop_observe",
+            json!({"window_id":2})
+        )));
+        assert_eq!(desktop.calls(), ["inspect 1 8 400"]);
+    }
+
     #[test]
     fn status_works_even_when_control_is_off() {
         let (ctx, ..) = context(false, false);

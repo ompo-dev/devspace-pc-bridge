@@ -620,6 +620,17 @@ impl App {
         }
     }
     pub(crate) fn key(&mut self, key: KeyEvent) -> bool {
+        // The emergency stop is local and available even inside a dialog.
+        if key.code == KeyCode::F(12) {
+            self.stop_desktop_tunnel();
+            if let Some(remote) = &self.desktop_remote {
+                remote.auth.revoke_all();
+            }
+            self.close_edit();
+            self.info_open = false;
+            self.log("PARADA: desktop desligado, túnel fechado e OAuth revogado.");
+            return false;
+        }
         // Shortcuts ignore case so Caps Lock/Shift do not break them; text entry keeps it.
         let code = match key.code {
             KeyCode::Char(c) => KeyCode::Char(c.to_ascii_lowercase()),

@@ -8,6 +8,7 @@
 
 pub mod audit;
 pub mod policy;
+pub mod vision;
 #[cfg(windows)]
 pub mod windows_backend;
 
