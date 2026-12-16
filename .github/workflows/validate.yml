@@ -31,6 +31,8 @@ jobs:
       - name: Smoke test EXE
         shell: pwsh
         run: |
+          .\target\release\DevSpacePCBridge.exe --companion-check
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           .\target\release\DevSpacePCBridge.exe --version
           if ($LASTEXITCODE -ne 0) { exit 1 }
           # No bridge is installed on the runner: 1 (unhealthy) is expected, a crash is not.

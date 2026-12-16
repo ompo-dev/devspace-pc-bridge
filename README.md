@@ -118,6 +118,41 @@ A instalação configura os pré-requisitos necessários via WinGet/npm, como No
 
 **Desinstalar:** em Configurar, pressione **U** e digite **REMOVER** para apagar só a tarefa agendada. Digite **REMOVER FUNNEL** para também desativar o Funnel. Como o `tailscale funnel reset` apaga todas as regras de Funnel e Serve da máquina, o script se recusa se houver outras portas publicadas (repita com `-Force` para confirmar). Configurações, credenciais, DevSpace, Node, Git e Tailscale são preservados.
 
+## Companion: interação por voz, agente e desktop remoto (preview)
+
+Na aba Desktop, pressione **F** (ou execute `DevSpacePCBridge.exe --companion`).
+O painel local reúne dois componentes independentes: [Freefall](https://github.com/walidboulanouar/freefall)
+(MIT, Windows v0.2.0 preview) para tarefas de agente e [TailRemote](https://github.com/LewisOrton/tailremote)
+(AGPL-3.0, v2.1.0) para acesso visual P2P via Tailscale. O Bridge continua MIT;
+não incorporamos nem redistribuímos código ou binários do TailRemote. O painel
+baixa os instaladores oficiais com SHA-256 fixado e confere a assinatura do TailRemote.
+A instalação é manual e o Freefall Windows não é assinado.
+
+O Freefall usa o modelo configurado pelo usuário (pode precisar de chave ou de
+um modelo local). A sessão inicia um brain em loopback, usa o cliente nativo
+Windows com `--private`, encerra o brain ao terminar e oferece dry-run, guide
+e background (com autorização local). Voz é reconhecimento local Windows
+System.Speech, quando houver reconhecedor instalado no idioma; confira a
+transcrição antes de enviar. Não é streaming multimodal contínuo nem voz
+durante execução. O modelo pode receber imagens, texto e árvore de acessibilidade
+do aplicativo escolhido; não use apps sensíveis. O modo drive não está habilitado.
+O Freefall não herda as autorizações MCP: é uma sessão local distinta.
+
+O TailRemote continua com suas próprias configurações, autenticação e controles.
+Use somente uma rede privada autorizada; não publique seu endpoint pelo Funnel.
+O painel pode iniciar o host de acordo com as preferências anteriores. O
+comando de parada do TailRemote não desliga o MCP, e vice-versa.
+
+Para agentes no MCP existente, `desktop_observe` retorna captura nativa e
+árvore de acessibilidade numa chamada, com as duas verificações de política
+originais. Isso reduz as viagens de rede para observar uma janela, sem prometer
+captura simultânea ou velocidade de vídeo. Nenhum sidecar é exposto pelo MCP.
+
+A integração é experimental: o Windows preview do Freefall ainda precisa de
+homologação física. Não há equivalência comprovada com o Skydive da OpenAI,
+nem acesso a seu modelo ou integração nativa com a assinatura ChatGPT.
+Teste offline: `DevSpacePCBridge.exe --companion-check`.
+
 ## Conectar ao chat que você já usa
 
 ### ChatGPT

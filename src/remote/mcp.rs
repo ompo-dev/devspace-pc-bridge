@@ -79,6 +79,19 @@ pub fn tool_definitions() -> Value {
             "annotations": { "readOnlyHint": true }
         },
         {
+            "name": "desktop_observe",
+            "title": "Observar janela e controles",
+            "description": "Uma chamada retorna imagem e controles UI Automation da mesma janela autorizada. Nenhuma entrada é enviada; use antes de decidir a próxima ação.",
+            "inputSchema": schema(json!({
+                "window_id": window_id,
+                "max_edge": { "type": "integer", "minimum": 320, "maximum": 2000 },
+                "format": { "type": "string", "enum": ["jpeg", "png"] },
+                "max_depth": { "type": "integer", "minimum": 1, "maximum": 8 },
+                "max_nodes": { "type": "integer", "minimum": 10, "maximum": 400 }
+            }), &["window_id"]),
+            "annotations": { "readOnlyHint": true }
+        },
+        {
             "name": "desktop_inspect",
             "title": "Estrutura dos controles de uma janela",
             "description": "Lista botões, campos e textos da janela via UI Automation, com ids para usar em click, type e scroll. Mais confiável que adivinhar pixels.",
@@ -213,6 +226,7 @@ fn call_tool(ctx: &McpContext, client: &str, params: Option<&Value>, now_ms: u64
         "desktop_status" => status(ctx, now_ms),
         "desktop_list_windows" => list_windows(ctx, client, now_ms),
         "desktop_screenshot" => screenshot(ctx, client, args, now_ms),
+        "desktop_observe" => observe(ctx, client, args, now_ms),
         "desktop_inspect" => inspect(ctx, client, args, now_ms),
         "desktop_click" => click(ctx, client, args, now_ms),
         "desktop_type" => type_text(ctx, client, args, now_ms),
@@ -387,6 +401,26 @@ fn screenshot(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Valu
             ))
         },
     )
+}
+
+// Reuse both existing authorization and rate-limit checks. Do not return
+// a partial observation if either read is refused.
+fn observe(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Value {
+    let mut shot = screenshot(ctx, client, args, now_ms);
+    if shot["isError"] == true {
+        return shot;
+    }
+    let controls = inspect(ctx, client, args, now_ms);
+    if controls["isError"] == true {
+        return controls;
+    }
+    if let (Some(out), Some(extra)) = (
+        shot["content"].as_array_mut(),
+        controls["content"].as_array(),
+    ) {
+        out.extend(extra.iter().cloned());
+    }
+    shot
 }
 
 fn inspect(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Value {
@@ -700,6 +734,7 @@ mod tests {
                 "desktop_status",
                 "desktop_list_windows",
                 "desktop_screenshot",
+                "desktop_observe",
                 "desktop_inspect",
                 "desktop_click",
                 "desktop_type",
@@ -712,6 +747,28 @@ mod tests {
             assert!(tool["description"].as_str().unwrap().len() > 10);
         }
     }
+    #[test]
+    fn observe_combines_image_and_controls_without_input() {
+        let (ctx, desktop, _) = context(true, false);
+        let result = call(&ctx, "desktop_observe", json!({"window_id": 1}));
+        assert!(!is_error(&result));
+        assert_eq!(result["content"][0]["type"], "image");
+        assert!(result["content"][2]["text"].as_str().unwrap().contains("Salvar"));
+        assert_eq!(
+            desktop.calls(),
+            ["screenshot 1 1280 true", "inspect 1 4 150"]
+        );
+    }
+
+    #[test]
+    fn observe_refuses_disallowed_windows_and_disabled_sessions() {
+        let (ctx, desktop, _) = context(true, true);
+        assert!(is_error(&call(&ctx, "desktop_observe", json!({"window_id": 2}))));
+        ctx.policy().disable();
+        assert!(is_error(&call(&ctx, "desktop_observe", json!({"window_id": 1}))));
+        assert!(desktop.calls().is_empty());
+    }
+
     #[test]
     fn status_works_even_when_control_is_off() {
         let (ctx, ..) = context(false, false);

@@ -313,6 +313,12 @@ pub(crate) fn actions(app: &App) -> Vec<Action> {
                 ),
                 desktop(2, "Sessão de controle", "Ativar ou interromper a sessão."),
                 desktop(3, "Permissões", "Definir captura e entrada."),
+                #[cfg(windows)]
+                key(
+                    'f',
+                    "Companion: voz, agente e tela remota",
+                    "Abre o painel local opcional; nenhum acesso é ativado automaticamente.",
+                ),
             ],
             1 => vec![
                 key(

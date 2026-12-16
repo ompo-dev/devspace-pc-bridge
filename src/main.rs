@@ -3,6 +3,8 @@ mod checkpoint;
 mod checks;
 mod clock;
 mod cloudflare;
+#[cfg(windows)]
+mod companion;
 mod desktop;
 mod navigation;
 mod redact;
@@ -295,6 +297,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             Ok(())
         }
         Some("--doctor") => std::process::exit(doctor()),
+        #[cfg(windows)]
+        Some("--companion") => std::process::exit(companion::run(false)),
+        #[cfg(windows)]
+        Some("--companion-check") => std::process::exit(companion::run(true)),
         #[cfg(windows)]
         Some("--apply-update") => std::process::exit(update::apply_update(&args[1..])),
         #[cfg(windows)]
