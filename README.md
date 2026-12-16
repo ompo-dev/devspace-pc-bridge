@@ -136,8 +136,26 @@ F ou `--assistant` abre um assistente próprio do Bridge. Ele oferece busca sem
 IA ou planejamento visual com modelo multimodal local opcional em
 127.0.0.1:11434/v1/chat/completions. Nenhum modelo é embutido. Cada clique
 exige confirmação, revalidação da imagem e entrada liberada na política.
-Não há dependência de TailRemote ou Freefall. Voz, overlay e streaming
-realtime ainda estão pendentes. A sessão local não abre servidor público.
+Não há dependência de TailRemote ou Freefall. A sessão local não abre servidor público.
+
+### Voz nativa — arquitetura Momor
+
+O assistente aceita `/voz` (microfone) e `/contexto` (microfone e áudio
+do sistema, explicitamente autorizado). A captura usa CPAL/WASAPI, converte
+para PCM mono 16 kHz, separa as fontes em conexões WebSocket Deepgram,
+mostra parciais e conserva apenas os segmentos finais para revisão.
+Configure `DEEPGRAM_API_KEY` localmente. A chave nunca é enviada ao modelo
+visual. Esc encerra a captura e revisa; Ctrl+C descarta; o limite é 60 s.
+O modo contexto envia áudio de terceiros: obtenha consentimento antes.
+Nenhuma gravação é salva pelo Bridge e nenhuma ação é disparada por fala
+sem revisão e confirmação. A transcrição usa um serviço externo, mesmo
+quando o planejador visual é local. A captura e a integração física ainda
+precisam ser homologadas. Overlay, streaming de vídeo, síntese de voz e
+conversa full-duplex não estão implementados.
+
+Referência de arquitetura: [MomorRust, crates/stt/src/stt.rs](https://github.com/ompo-dev/MomorRust/blob/db7fcb1b6f590cdf0ba1d5323db2cac6b25f56ae/crates/stt/src/stt.rs).
+Implementação independente para preservar a licença MIT do Bridge; o crate
+STT do Momor é GPL-3.0-or-later.
 
 ## Conectar ao chat que você já usa
 

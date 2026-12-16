@@ -129,7 +129,25 @@ pub fn run() -> Result<(), String> {
     let id = prompt("ID da janela")?.parse::<u64>().map_err(|_| "ID inválido.")?;
     let window = windows.iter().find(|w| w.id == id).ok_or("Janela não autorizada.")?;
     let model = prompt("Modelo visual local (Enter para busca sem IA)")?;
-    let task = prompt("O que deseja fazer?")?;
+    let input = prompt("Pedido por texto, /voz (microfone) ou /contexto (microfone + sistema)")?;
+    let task = if input == "/voz" || input == "/contexto" {
+        let system = input == "/contexto";
+        println!("Áudio selecionado será transmitido ao Deepgram, um serviço externo.");
+        if system {
+            println!("Inclui todo o áudio de saída, inclusive outras pessoas. Obtenha consentimento.");
+        }
+        if prompt("Digite GRAVAR para autorizar")? != "GRAVAR" {
+            return Ok(());
+        }
+        let transcript = crate::speech::listen(system)?;
+        println!("Transcrição final: {}", printable(&transcript));
+        if prompt("Digite USAR para enviar a transcrição ao assistente")? != "USAR" {
+            return Ok(());
+        }
+        transcript
+    } else {
+        input
+    };
     if task.is_empty() || task.chars().count() > 2000 || model.len() > 128 {
         return Err("Pedido inválido.".into());
     }

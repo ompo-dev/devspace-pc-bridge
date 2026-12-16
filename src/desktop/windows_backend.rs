@@ -310,7 +310,7 @@ fn actions_of(element: &UIElement) -> Vec<String> {
 }
 
 fn value_of(element: &UIElement) -> Option<String> {
-    if element.is_password().unwrap_or(false) {
+    if element.is_password().unwrap_or(true) {
         return Some("(campo de senha, oculto)".into());
     }
     let value = element
@@ -342,6 +342,9 @@ fn walk(
         } else {
             format!("{path}.{index}")
         };
+        if child.is_password().unwrap_or(true) {
+            continue;
+        }
         if !child.is_offscreen().unwrap_or(false) {
             out.push(Element {
                 id: id.clone(),
