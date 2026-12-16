@@ -1,8 +1,6 @@
 mod app;
 #[cfg(windows)]
 mod assistant;
-#[cfg(windows)]
-mod speech;
 mod checkpoint;
 mod checks;
 mod clock;
@@ -12,6 +10,8 @@ mod navigation;
 mod redact;
 mod remote;
 mod setup;
+#[cfg(windows)]
+mod speech;
 mod storage;
 #[cfg(windows)]
 mod tray;

@@ -6,7 +6,7 @@ use async_tungstenite::{
     tungstenite::{client::IntoClientRequest, http::HeaderValue, Message},
 };
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
-use futures_util::{SinkExt, StreamExt};
+use futures_util::StreamExt;
 use serde_json::{json, Value};
 use std::{
     collections::VecDeque,
@@ -55,7 +55,9 @@ fn parse_event(text: &str) -> Option<SpeechEvent> {
     match value.get("type")?.as_str()? {
         "UtteranceEnd" => Some(SpeechEvent::TurnEnd),
         "Results" => {
-            let transcript = value.pointer("/channel/alternatives/0/transcript")?.as_str()?;
+            let transcript = value
+                .pointer("/channel/alternatives/0/transcript")?
+                .as_str()?;
             let transcript: String = transcript
                 .chars()
                 .filter(|c| !c.is_control())
@@ -152,24 +154,16 @@ fn capture(source: Source, queue: Queue, failed: Arc<AtomicBool>) -> Result<cpal
         cpal::SampleFormat::F32 => {
             input_stream::<f32>(&device, &config, rate, channels, queue, failed, |v| *v)
         }
-        cpal::SampleFormat::I16 => input_stream::<i16>(
-            &device,
-            &config,
-            rate,
-            channels,
-            queue,
-            failed,
-            |v| f32::from(*v) / 32768.0,
-        ),
-        cpal::SampleFormat::U16 => input_stream::<u16>(
-            &device,
-            &config,
-            rate,
-            channels,
-            queue,
-            failed,
-            |v| (f32::from(*v) - 32768.0) / 32768.0,
-        ),
+        cpal::SampleFormat::I16 => {
+            input_stream::<i16>(&device, &config, rate, channels, queue, failed, |v| {
+                f32::from(*v) / 32768.0
+            })
+        }
+        cpal::SampleFormat::U16 => {
+            input_stream::<u16>(&device, &config, rate, channels, queue, failed, |v| {
+                (f32::from(*v) - 32768.0) / 32768.0
+            })
+        }
         _ => return Err("Formato de áudio não suportado.".into()),
     }?;
     stream.play().map_err(|e| format!("Falha no áudio: {e}"))?;
@@ -195,8 +189,8 @@ async fn transcribe(
     let mut request = ENDPOINT
         .into_client_request()
         .map_err(|_| "Endpoint STT inválido.")?;
-    let mut header = HeaderValue::from_str(&format!("Token {key}"))
-        .map_err(|_| "Chave Deepgram inválida.")?;
+    let mut header =
+        HeaderValue::from_str(&format!("Token {key}")).map_err(|_| "Chave Deepgram inválida.")?;
     header.set_sensitive(true);
     request.headers_mut().insert("Authorization", header);
     let (mut socket, _) = tokio::time::timeout(Duration::from_secs(10), connect_async(request))
@@ -401,11 +395,15 @@ mod tests {
     #[test]
     fn separates_partial_final_and_turn_events() {
         assert_eq!(
-            parse_event(r#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":"olá"}]}}"#),
+            parse_event(
+                r#"{"type":"Results","is_final":false,"channel":{"alternatives":[{"transcript":"olá"}]}}"#
+            ),
             Some(SpeechEvent::Partial("olá".into()))
         );
         assert_eq!(
-            parse_event(r#"{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"olá"}]}}"#),
+            parse_event(
+                r#"{"type":"Results","is_final":true,"channel":{"alternatives":[{"transcript":"olá"}]}}"#
+            ),
             Some(SpeechEvent::Final("olá".into()))
         );
         assert_eq!(
