@@ -446,7 +446,8 @@ fn observe(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Value {
                 }
             }
             let hash = crate::desktop::vision::fingerprint(window, &shot);
-            let unchanged = args.get("previous_frame").and_then(Value::as_str) == Some(hash.as_str());
+            let unchanged =
+                args.get("previous_frame").and_then(Value::as_str) == Some(hash.as_str());
             let metadata = json!({
                 "window_id": window.id,
                 "frame_sha256": hash,
@@ -461,11 +462,14 @@ fn observe(ctx: &McpContext, client: &str, args: &Value, now_ms: u64) -> Value {
             });
             let mut content = vec![json!({"type":"text","text":metadata.to_string()})];
             if !unchanged {
-                content.insert(0, json!({
-                    "type": "image",
-                    "data": STANDARD.encode(&shot.data),
-                    "mimeType": shot.mime,
-                }));
+                content.insert(
+                    0,
+                    json!({
+                        "type": "image",
+                        "data": STANDARD.encode(&shot.data),
+                        "mimeType": shot.mime,
+                    }),
+                );
             }
             Ok(json!({"content":content}))
         },

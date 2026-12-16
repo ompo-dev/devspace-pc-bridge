@@ -1,4 +1,6 @@
 mod app;
+#[cfg(windows)]
+mod assistant;
 mod checkpoint;
 mod checks;
 mod clock;
@@ -295,6 +297,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             Ok(())
         }
         Some("--doctor") => std::process::exit(doctor()),
+        #[cfg(windows)]
+        Some("--assistant") => assistant::run().map_err(Into::into),
         #[cfg(windows)]
         Some("--apply-update") => std::process::exit(update::apply_update(&args[1..])),
         #[cfg(windows)]

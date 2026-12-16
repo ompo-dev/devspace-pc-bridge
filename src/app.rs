@@ -755,6 +755,13 @@ impl App {
             KeyCode::Char('5') if self.page == Page::Install => {
                 self.begin_edit(Edit::InstallComponent(Component::DevSpace))
             }
+            #[cfg(windows)]
+            KeyCode::Char('f') if self.page == Page::Desktop => {
+                self.log(match crate::assistant::open() {
+                    Ok(()) => "Assistente visual local aberto.".into(),
+                    Err(e) => format!("Falha abrindo assistente: {e}"),
+                });
+            }
             KeyCode::Char('c') if self.page == Page::Desktop => self.desktop_action("pin"),
             KeyCode::Char('e') if self.page == Page::Desktop => {
                 self.begin_edit(Edit::DesktopEnable)

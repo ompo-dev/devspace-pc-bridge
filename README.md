@@ -131,8 +131,13 @@ terminal do Bridge, encerra o túnel desktop e revoga seus clientes OAuth.
 
 Referências de engenharia: TailRemote (transmissão eficiente) e Freefall
 (observação + acessibilidade). Não há código desses aplicativos incorporado.
-A observação é sob demanda via MCP, não transmissão contínua de vídeo;
-voz, cursor/overlay e um planejador realtime ainda não estão implementados.
+A observação é sob demanda, não transmissão contínua de vídeo. Na aba Desktop,
+F ou `--assistant` abre um assistente próprio do Bridge. Ele oferece busca sem
+IA ou planejamento visual com modelo multimodal local opcional em
+127.0.0.1:11434/v1/chat/completions. Nenhum modelo é embutido. Cada clique
+exige confirmação, revalidação da imagem e entrada liberada na política.
+Não há dependência de TailRemote ou Freefall. Voz, overlay e streaming
+realtime ainda estão pendentes. A sessão local não abre servidor público.
 
 ## Conectar ao chat que você já usa
 
